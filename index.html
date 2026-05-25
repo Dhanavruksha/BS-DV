@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AMC Brokerage Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- Tesseract.js loaded lazily when a scanned PDF is detected -->
+<style>
+:root {
+  --bg:#f4efe6; --surf:#fdfcf9; --surf2:#ede7da;
+  --bdr:#dcd2c0; --bdr-hi:#c4b49a;
+  --acc:#a8441e; --acc-bg:rgba(168,68,30,.07); --acc-bdr:rgba(168,68,30,.22);
+  --amber:#8f6410; --amb-bg:rgba(143,100,16,.09);
+  --purple:#3a5899; --pur-bg:rgba(58,88,153,.09);
+  --text:#18120a; --dim:#6a5a42; --muted:#a8977e;
+  --pos:#2a5e3c; --pos-bg:rgba(42,94,60,.09);
+  --neg:#9b2a1e; --neg-bg:rgba(155,42,30,.09);
+  --row-hl:rgba(168,68,30,.04);
+  --trail-hd:rgba(168,68,30,.055); --trail-row:rgba(168,68,30,.028);
+  --sh:0 1px 3px rgba(110,80,40,.10),0 4px 14px rgba(110,80,40,.06);
+  --sh-sm:0 1px 2px rgba(110,80,40,.08);
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+body{
+  background-color:var(--bg);
+  background-image:radial-gradient(circle,rgba(168,68,30,.055) 1px,transparent 1px);
+  background-size:26px 26px;
+  color:var(--text);font-family:'Instrument Sans',system-ui,sans-serif;
+  min-height:100vh;overflow-x:hidden;font-size:14px;line-height:1.55;
+}
+body::before{
+  content:'';position:fixed;top:0;left:0;right:0;height:3px;
+  background:var(--acc);z-index:1000;
+}
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9998;opacity:.022;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:200px 200px;
+}
+.app{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:44px 32px 80px}
+
+/* Header */
+.hdr{display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:22px;border-bottom:1.5px solid var(--bdr);margin-bottom:28px;gap:16px;flex-wrap:wrap}
+.brand-name{font-size:21px;font-weight:700;letter-spacing:-.4px}
+.brand-name em{font-style:normal;color:var(--acc)}
+.brand-sub{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:3px;font-weight:500}
+.stat-strip{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+.stat-item{display:flex;align-items:baseline;gap:4px}
+.stat-num{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500;color:var(--text)}
+.stat-sep{color:var(--bdr-hi);margin:0 2px}
+
+/* Upload */
+.upload{border:1.5px dashed var(--bdr-hi);border-radius:12px;padding:36px 28px;text-align:center;cursor:pointer;background:var(--surf);margin-bottom:18px;box-shadow:var(--sh-sm);transition:border-color .2s,background .2s,box-shadow .2s}
+.upload:hover,.upload.over{border-color:var(--acc);background:var(--acc-bg);box-shadow:0 0 0 4px var(--acc-bg)}
+.upload.over{transform:scale(1.003)}
+#fi{display:none}
+.upl-icon{width:44px;height:44px;border-radius:50%;background:var(--acc-bg);border:1.5px solid var(--acc-bdr);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;color:var(--acc)}
+.upl-title{font-size:16px;font-weight:600;margin-bottom:4px}
+.upl-hint{font-size:12px;color:var(--dim);margin-bottom:18px}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;border:none;font-family:'Instrument Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;letter-spacing:.1px;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .1s,opacity .15s}
+.btn:active{transform:scale(.98) translateY(1px)}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none !important}
+.btn-p{background:var(--acc);color:#fdfcf9}
+.btn-p:not(:disabled):hover{background:#8f3918;box-shadow:0 3px 10px rgba(168,68,30,.28)}
+.btn-g{background:transparent;color:var(--dim);border:1px solid var(--bdr);box-shadow:var(--sh-sm)}
+.btn-g:not(:disabled):hover{border-color:var(--acc);color:var(--acc)}
+.btn-d{background:transparent;color:var(--dim);border:1px solid var(--bdr);box-shadow:var(--sh-sm)}
+.btn-d:not(:disabled):hover{border-color:var(--neg);color:var(--neg)}
+
+/* Proc list */
+.proc-list{display:flex;flex-direction:column;gap:7px;margin-bottom:20px}
+.proc-item{background:var(--surf);border:1px solid var(--bdr);border-radius:10px;padding:10px 16px;display:flex;align-items:center;gap:11px;box-shadow:var(--sh-sm);animation:slideIn .25s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.proc-name{flex:1;font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proc-badge{font-size:10px;font-weight:700;padding:3px 10px;border-radius:20px;letter-spacing:.3px;flex-shrink:0}
+.pb-proc{background:var(--amb-bg);color:var(--amber)}
+.pb-ocr{background:var(--pur-bg);color:var(--purple)}
+.pb-done{background:var(--pos-bg);color:var(--pos)}
+.pb-warn{background:rgba(143,100,16,.10);color:#7a5510}
+.pb-err{background:var(--neg-bg);color:var(--neg)}
+.pb-pwd{background:var(--pur-bg);color:var(--purple)}
+.spin{width:13px;height:13px;flex-shrink:0;border:2px solid var(--bdr);border-top-color:var(--acc);border-radius:50%;animation:sp .75s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.pwd-wrap{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.pwd-input{background:var(--surf2);border:1px solid var(--bdr);border-radius:7px;padding:5px 10px;color:var(--text);font-family:'Instrument Sans',sans-serif;font-size:12px;outline:none;width:170px;transition:border-color .15s}
+.pwd-input:focus{border-color:var(--acc)}
+.pwd-input.invalid{border-color:var(--neg)}
+
+/* Sources panel */
+.sp{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;overflow:hidden;margin-bottom:20px;box-shadow:var(--sh-sm)}
+.sp-head{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--bdr);gap:8px;flex-wrap:wrap;background:var(--surf2)}
+.sp-title{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--dim)}
+.sp-count{font-size:11px;color:var(--muted);margin-left:6px;font-family:'JetBrains Mono',monospace}
+.sp-shared{font-size:10px;color:var(--muted);letter-spacing:.3px}
+.sp-list{display:flex;flex-direction:column}
+.sp-row{display:flex;align-items:center;gap:14px;padding:11px 20px;border-bottom:1px solid var(--bdr);transition:background .15s}
+.sp-row:last-child{border-bottom:none}
+.sp-row:hover{background:var(--row-hl)}
+.sp-info{flex:1;min-width:0}
+.sp-name{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-meta{font-size:11px;color:var(--dim);margin-top:2px}
+.sp-file{font-size:10px;color:var(--muted);margin-top:2px;font-family:'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;display:block}
+.sp-empty{padding:24px 20px;font-size:12px;color:var(--muted);text-align:center}
+.conf-wrap{display:flex;align-items:center;gap:7px;flex-shrink:0;flex-wrap:wrap}
+.conf-msg{font-size:11px;color:var(--amber)}
+
+/* Toolbar */
+.toolbar{display:flex;gap:9px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.srch{flex:1;min-width:190px;position:relative}
+.srch-ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.srch input{width:100%;background:var(--surf);border:1px solid var(--bdr);border-radius:8px;padding:9px 13px 9px 34px;color:var(--text);font-family:'Instrument Sans',sans-serif;font-size:13px;outline:none;box-shadow:var(--sh-sm);transition:border-color .15s,box-shadow .15s}
+.srch input:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-bg)}
+.srch input::placeholder{color:var(--muted)}
+.fsel{background:var(--surf);border:1px solid var(--bdr);border-radius:8px;padding:9px 13px;color:var(--text);font-family:'Instrument Sans',sans-serif;font-size:13px;outline:none;cursor:pointer;min-width:136px;box-shadow:var(--sh-sm);transition:border-color .15s}
+.fsel:focus{border-color:var(--acc)}
+.tb-r{display:flex;gap:8px;margin-left:auto}
+
+/* Table */
+.tw{background:var(--surf);border:1px solid var(--bdr);border-radius:12px;overflow:hidden;box-shadow:var(--sh)}
+.tw-top{display:flex;align-items:center;justify-content:space-between;padding:13px 20px;border-bottom:1.5px solid var(--bdr);gap:12px;background:var(--surf2)}
+.tw-label{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--dim)}
+.tw-count{font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.tw-scroll{overflow-x:auto}
+.dt{width:100%;border-collapse:collapse;font-size:12.5px;min-width:720px}
+.dt thead{background:var(--surf2)}
+.dt th{padding:10px 14px;text-align:left;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--dim);cursor:pointer;user-select:none;white-space:nowrap;transition:color .15s}
+.dt th:hover{color:var(--acc)}
+.dt th.trail-col{background:var(--trail-hd)}
+.dt th .sa{margin-left:3px;opacity:.3;font-size:9px}
+.dt th.sorted .sa{opacity:1;color:var(--acc)}
+.dt td{padding:10px 14px;border-bottom:1px solid var(--bdr);vertical-align:middle;transition:background .1s}
+.dt tr:last-child td{border-bottom:none}
+.dt tbody tr{animation:rowIn .22s ease-out both;animation-delay:calc(var(--ri,0)*28ms)}
+@keyframes rowIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.dt tbody tr:hover td{background:var(--row-hl)}
+.dt tbody tr:hover td.trail-col{background:rgba(168,68,30,.07)}
+.dt tbody tr.sel td{background:var(--acc-bg)}
+.dt td.trail-col{background:var(--trail-row)}
+.td-chk{width:32px;padding-left:16px !important}
+.td-chk input{width:13px;height:13px;accent-color:var(--acc);cursor:pointer}
+.dt th.grp,.dt td.grp{border-left:1.5px solid var(--bdr);padding-left:16px}
+
+/* Tags & cells */
+.tag{display:inline-block;padding:2px 8px;border-radius:5px;font-size:10px;font-weight:700;white-space:nowrap;letter-spacing:.2px}
+.t-amc{background:var(--pur-bg);color:var(--purple)}
+.t-cat{background:var(--amb-bg);color:var(--amber)}
+.t-reg{background:var(--acc-bg);color:var(--acc);border:1px solid var(--acc-bdr)}
+.t-dir{background:var(--surf2);color:var(--dim);border:1px solid var(--bdr)}
+.t-ocr{background:var(--pur-bg);color:var(--purple);font-size:9px}
+.rc{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:500;color:var(--acc)}
+.rc2{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:400;color:#b87052}
+.rc-nil{color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:12px}
+.sc{color:var(--text);max-width:280px;line-height:1.35}
+
+/* Empty state */
+.empty{padding:60px 20px;text-align:center;color:var(--dim)}
+.emp-ico{margin:0 auto 16px;width:52px;height:52px;border-radius:50%;background:var(--acc-bg);border:1.5px solid var(--acc-bdr);display:flex;align-items:center;justify-content:center;color:var(--acc)}
+.emp-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:6px}
+.emp-sub{font-size:12px}
+
+/* Compare dock */
+.dock{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(72px);background:var(--surf);border:1.5px solid var(--acc-bdr);border-radius:12px;padding:11px 20px;display:flex;align-items:center;gap:14px;font-size:13px;box-shadow:0 8px 32px rgba(110,80,40,.16),0 0 0 1px var(--acc-bdr);z-index:100;transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .3s;opacity:0;pointer-events:none}
+.dock.on{transform:translateX(-50%) translateY(0);opacity:1;pointer-events:all}
+.dock-n{color:var(--acc);font-weight:700}
+
+/* Overlay */
+.ov{position:fixed;inset:0;background:rgba(24,18,10,.55);backdrop-filter:blur(6px);z-index:300;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.ov.on{opacity:1;pointer-events:all}
+.cp{background:var(--surf);border:1px solid var(--bdr);border-radius:16px;padding:28px;width:92%;max-width:780px;max-height:82vh;overflow-y:auto;box-shadow:var(--sh);transform:translateY(12px);transition:transform .22s}
+.ov.on .cp{transform:translateY(0)}
+.cp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cp-title{font-size:16px;font-weight:700}
+.cmp-cols{display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr;gap:10px;padding:10px 18px;font-size:10px;color:var(--dim);letter-spacing:.7px;text-transform:uppercase;font-weight:700;border-bottom:1px solid var(--bdr);margin-bottom:10px}
+.cmp-list{display:flex;flex-direction:column;gap:9px}
+.cmp-row{background:var(--surf2);border:1px solid var(--bdr);border-radius:10px;padding:15px 18px;display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr;gap:10px;align-items:center}
+.cmp-row.best{border-color:var(--acc);background:var(--acc-bg)}
+.cmp-sn{font-size:13px;font-weight:600}
+.cmp-src{font-size:10px;color:var(--dim);margin-top:2px}
+.cmp-big{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:500;color:var(--acc)}
+.cmp-lbl{font-size:10px;color:var(--dim);margin-top:1px}
+.best-badge{display:inline-block;background:var(--acc);color:var(--surf);font-size:9px;font-weight:700;padding:2px 8px;border-radius:20px;letter-spacing:.5px;margin-top:4px}
+
+/* Toast */
+.toast{position:fixed;top:22px;right:20px;background:var(--surf);border:1px solid var(--pos);color:var(--pos);padding:9px 16px;border-radius:8px;font-size:12px;font-weight:600;z-index:500;max-width:340px;box-shadow:var(--sh);animation:ti .22s ease,to_ .28s 2.7s ease forwards}
+.toast.err{border-color:var(--neg);color:var(--neg)}
+.toast.warn{border-color:var(--amber);color:var(--amber)}
+@keyframes ti{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes to_{from{opacity:1}to{opacity:0;transform:translateY(-8px)}}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bdr-hi);border-radius:3px}
+
+@media(max-width:768px){
+  .app{padding:24px 16px 80px}.stat-strip{display:none}.tb-r{width:100%}
+  .cmp-row,.cmp-cols{grid-template-columns:1fr 1fr}
+}
+</style>
+<body>
+<div class="app">
+
+  <header class="hdr">
+    <div>
+      <div class="brand-name">AMC <em>Brokerage</em> Intel</div>
+      <div class="brand-sub">Wealth Management · PDF Extractor</div>
+    </div>
+    <div class="stat-strip">
+      <span class="stat-item"><span class="stat-num" id="ss">0</span><span>schemes</span></span>
+      <span class="stat-sep">·</span>
+      <span class="stat-item"><span class="stat-num" id="sa">0</span><span>AMCs</span></span>
+      <span class="stat-sep">·</span>
+      <span class="stat-item"><span class="stat-num" id="st">—</span><span>avg trail</span></span>
+      <span class="stat-sep">·</span>
+      <span class="stat-item"><span class="stat-num" id="sf">0</span><span>files</span></span>
+    </div>
+  </header>
+
+  <div class="upload" id="uz" onclick="document.getElementById('fi').click()">
+    <input type="file" id="fi" accept=".pdf" multiple>
+    <div class="upl-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <div class="upl-title">Drop AMC brokerage PDFs here</div>
+    <div class="upl-hint">Text PDFs · Scanned PDFs (OCR) · Password-protected PDFs</div>
+    <button class="btn btn-p" onclick="event.stopPropagation(); document.getElementById('fi').click()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      Select PDF Files
+    </button>
+  </div>
+
+  <div class="proc-list" id="pl"></div>
+
+  <!-- Stored Sources -->
+  <div class="sp" id="sp">
+    <div class="sp-head">
+      <div>
+        <span class="sp-title">Stored Sources</span>
+        <span class="sp-count" id="sp-count"></span>
+      </div>
+      <span class="sp-shared">Saved to your server · Shared across your office</span>
+    </div>
+    <div class="sp-list" id="sp-list">
+      <div class="sp-empty">Loading…</div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="srch">
+      <span class="srch-ico">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+      </span>
+      <input id="sb" placeholder="Search scheme…" oninput="filterTable()">
+    </div>
+    <select class="fsel" id="af" onchange="filterTable()"><option value="">All AMCs</option></select>
+    <select class="fsel" id="cf" onchange="filterTable()"><option value="">All Categories</option></select>
+    <select class="fsel" id="pf" onchange="filterTable()">
+      <option value="">All Plans</option>
+      <option value="Regular">Regular</option>
+      <option value="Direct">Direct</option>
+    </select>
+    <div class="tb-r">
+      <button class="btn btn-g" id="cmpBtn" onclick="openCompare()" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="20" x2="18" y2="10"/>
+          <line x1="12" y1="20" x2="12" y2="4"/>
+          <line x1="6"  y1="20" x2="6"  y2="14"/>
+        </svg>
+        Compare
+      </button>
+      <button class="btn btn-g" id="expBtn" onclick="exportExcel()" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Export
+      </button>
+      <button class="btn btn-d" onclick="clearAll()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6l-1 14H6L5 6"/>
+          <path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
+        </svg>
+        Clear
+      </button>
+    </div>
+  </div>
+
+  <div class="tw">
+    <div class="tw-top">
+      <span class="tw-label">Trail Brokerage Data</span>
+      <span class="tw-count" id="tc">No data loaded</span>
+    </div>
+    <div class="tw-scroll">
+      <table class="dt">
+        <thead>
+          <tr>
+            <th class="td-chk"></th>
+            <th onclick="sortBy('schemeName')">Scheme Name <span class="sa">↕</span></th>
+            <th onclick="sortBy('amcName')">AMC <span class="sa">↕</span></th>
+            <th onclick="sortBy('category')">Category <span class="sa">↕</span></th>
+            <th onclick="sortBy('plan')">Plan <span class="sa">↕</span></th>
+            <th class="grp trail-col" onclick="sortBy('trail1')">Trail Y1 <span class="sa">↕</span></th>
+            <th class="trail-col" onclick="sortBy('trail23')">Trail Y2–3 <span class="sa">↕</span></th>
+            <th class="trail-col" onclick="sortBy('trail4')">Trail Y4+ <span class="sa">↕</span></th>
+            <th onclick="sortBy('effectiveDate')">Eff. Date <span class="sa">↕</span></th>
+          </tr>
+        </thead>
+        <tbody id="tb">
+          <tr><td colspan="9">
+            <div class="empty">
+              <div class="emp-ico">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+              </div>
+              <div class="emp-title">No data yet</div>
+              <div class="emp-sub">Upload AMC PDFs to extract trail brokerage</div>
+            </div>
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Compare dock -->
+<div class="dock" id="dock">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <line x1="18" y1="20" x2="18" y2="10"/>
+    <line x1="12" y1="20" x2="12" y2="4"/>
+    <line x1="6"  y1="20" x2="6"  y2="14"/>
+  </svg>
+  <span><span class="dock-n" id="dn">0</span> selected</span>
+  <button class="btn btn-p" onclick="openCompare()" style="padding:6px 14px;font-size:12px">Compare</button>
+  <button class="btn btn-g" onclick="clearSelection()" style="padding:6px 14px;font-size:12px">Clear</button>
+</div>
+
+<!-- Compare overlay -->
+<div class="ov" id="ov" onclick="if(event.target===this)closeCompare()">
+  <div class="cp">
+    <div class="cp-head">
+      <span class="cp-title">Trail Brokerage Comparison</span>
+      <button class="btn btn-g" onclick="closeCompare()" style="padding:6px 12px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+        Close
+      </button>
+    </div>
+    <div class="cmp-cols">
+      <span>Scheme</span><span>Trail Y1</span><span>Trail Y2–3</span><span>Trail Y4+</span>
+    </div>
+    <div class="cmp-list" id="cl"></div>
+  </div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ══════════════════════════════════════════════════════
+   STORAGE SHIM
+   Replaces the Claude artifact window.storage API with
+   plain fetch calls to the local Node.js server.
+   The interface is identical so no other code changes.
+══════════════════════════════════════════════════════ */
+window.storage = {
+  async list(prefix = '') {
+    const r = await fetch(`/api/storage?prefix=${encodeURIComponent(prefix)}`);
+    if (!r.ok) throw new Error('Storage list failed');
+    return r.json();                          // → { keys: [...] }
+  },
+  async get(key) {
+    const r = await fetch(`/api/storage/${encodeURIComponent(key)}`);
+    if (r.status === 404) throw new Error(`Key not found: ${key}`);
+    if (!r.ok) throw new Error('Storage get failed');
+    return r.json();                          // → { key, value }
+  },
+  async set(key, value) {
+    const r = await fetch(`/api/storage/${encodeURIComponent(key)}`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ value }),
+    });
+    if (!r.ok) throw new Error('Storage set failed');
+    return r.json();
+  },
+  async delete(key) {
+    const r = await fetch(`/api/storage/${encodeURIComponent(key)}`, { method: 'DELETE' });
+    if (!r.ok) throw new Error('Storage delete failed');
+    return r.json();
+  },
+};
+
+/* ═══════════════════════════════════════
+   STATE
+═══════════════════════════════════════ */
+let allData     = [];
+let selIds      = new Set();
+let sortCfg     = { col: null, dir: 1 };
+const pending   = new Map();   // procId -> { buf: ArrayBuffer, fileName: string }
+let ocrWorkerP  = null;        // singleton promise for Tesseract worker
+
+/* ═══════════════════════════════════════
+   CONSTANTS
+═══════════════════════════════════════ */
+const CAT_MAP = [
+  [/^equity(\s+(scheme|fund)s?)?$/i,                            'Equity'],
+  [/^hybrid(\s+(scheme|fund)s?)?$/i,                            'Hybrid'],
+  [/^debt(\s+(scheme|fund)s?)?$/i,                              'Debt'],
+  [/^liquid(\s+(scheme|fund)s?)?$/i,                            'Liquid'],
+  [/^(index\s+(fund|scheme|etf)s?|index)$/i,                   'Index'],
+  [/^etfs?(\s+(scheme|fund)s?)?$/i,                            'ETF'],
+  [/^(fund\s+of\s+funds?|fof)$/i,                              'Fund of Fund'],
+  [/^gilt(\s+(scheme|fund)s?)?$/i,                              'Gilt'],
+  [/^arbitrage(\s+(scheme|fund)s?)?$/i,                         'Arbitrage'],
+  [/^overnight(\s+(scheme|fund)s?)?$/i,                         'Overnight'],
+  [/^(retirement|retirement\s+(fund|scheme)s?)$/i,              'Retirement'],
+  [/^(money\s+market|money\s+mkt)(\s+(fund|scheme)s?)?$/i,     'Money Market'],
+  [/^ultra\s+short(\s+duration)?(\s+(fund|scheme)s?)?$/i,      'Ultra Short Duration'],
+  [/^short\s+duration(\s+(fund|scheme)s?)?$/i,                  'Short Duration'],
+  [/^medium(\s+(to\s+long\s+)?)?duration(\s+(fund|scheme)s?)?$/i, 'Medium Duration'],
+  [/^long\s+duration(\s+(fund|scheme)s?)?$/i,                   'Long Duration'],
+  [/^dynamic\s+bond(\s+(fund|scheme)s?)?$/i,                    'Dynamic Bond'],
+  [/^credit\s+risk(\s+(fund|scheme)s?)?$/i,                     'Credit Risk'],
+  [/^corporate\s+bond(\s+(fund|scheme)s?)?$/i,                  'Corporate Bond'],
+  [/^(banking\s+(&|and)\s+psu|banking\s+psu)(\s+(fund|scheme)s?)?$/i, 'Banking & PSU'],
+  [/^(balanced\s+advantage|dynamic\s+asset\s+alloc\w*)(\s+(fund|scheme)s?)?$/i, 'Balanced Advantage'],
+  [/^(multi\s+asset(\s+allocation)?)(\s+(fund|scheme)s?)?$/i,  'Multi Asset'],
+  [/^aggressive\s+hybrid(\s+(fund|scheme)s?)?$/i,               'Aggressive Hybrid'],
+  [/^conservative\s+hybrid(\s+(fund|scheme)s?)?$/i,             'Conservative Hybrid'],
+  [/^(flexi\s*cap|flexicap)(\s+(fund|scheme)s?)?$/i,           'Flexi Cap'],
+  [/^large\s*(&\s*mid\s*cap|and\s*mid\s*cap|cap)(\s+(fund|scheme)s?)?$/i, 'Large & Mid Cap'],
+  [/^mid\s+cap(\s+(fund|scheme)s?)?$/i,                        'Mid Cap'],
+  [/^small\s+cap(\s+(fund|scheme)s?)?$/i,                      'Small Cap'],
+  [/^(thematic|sectoral)(\s+(fund|scheme)s?)?$/i,               'Thematic / Sectoral'],
+  [/^(multi\s+cap|multicap)(\s+(fund|scheme)s?)?$/i,            'Multi Cap'],
+  [/^focused(\s+(fund|scheme)s?)?$/i,                           'Focused'],
+  [/^value(\s+(fund|scheme)s?)?$/i,                            'Value'],
+  [/^contra(\s+(fund|scheme)s?)?$/i,                           'Contra'],
+  [/^passive(\s+(fund|scheme)s?)?$/i,                          'Passive'],
+  [/^(solution[\s-]oriented|solution)(\s+(fund|scheme)s?)?$/i, 'Solution Oriented'],
+  [/^(ust\s+pack|ust)$/i,                                      'UST Pack'],
+  [/^cash(\s+(&|and)\s+cash\s+equivalents?)?$/i,               'Cash'],
+  [/^(international|overseas)(\s+(fund|scheme)s?)?$/i,         'International'],
+];
+
+const NOISE_RES = [
+  /^(scheme\s*name|trail\s+brokerage|brokerage(\s+rate|\s+%)?|commission|sl\.?\s*no|sr\.?\s*no|s\.?\s*no|serial)/i,
+  /^(year|applicable|note[s]?\s*:|remarks|plan\s+type|w\.?e\.?f|effective|page\s+\d|cont[d.])/i,
+  /^(total|sub.?total|grand\s+total|nil|na|n\.a|not\s+applicable)/i,
+  /^(trail|1st\s+year|2nd\s+year|3rd\s+year|4th\s+year|year\s+[1-9]|onwards|yr\s*[1-9])/i,
+  /^(return|performance|nav|since\s+inception|category\s+average)/i,
+  /^[\d\s\/\-\.%\(\),:*]+$/,
+  /^[^\w]+$/, /^(-{2,}|_{2,}|={2,})/,
+];
+
+const PLAN_RE  = /^(regular|direct|reg\.?|dir\.?)(\s+plan)?$/i;
+// A trail rate token: 1–3 decimal places, value 0.00–2.50
+const RATE_RE  = /^\d+\.\d{1,4}$/; // handles both 0.85 and 0.6525 style
+const isTrail  = v => v >= 0 && v <= 2.5;
+const escHtml  = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const mkId     = ()  => Math.random().toString(36).substr(2, 9);
+
+function isNoise(line) {
+  if (!line) return true;
+  const t = line.trim();
+  if (t.length < 4) return true;
+  return NOISE_RES.some(p => p.test(t));
+}
+
+function detectCat(line) {
+  const c = line.trim().replace(/[:\-–—|]+$/, '').trim();
+  for (const [re, name] of CAT_MAP) if (re.test(c)) return name;
+  return null;
+}
+
+/* ── Valid scheme name check ── */
+function validName(name) {
+  if (!name) return false;
+  const n = name.trim();
+  if (n.length < 5 || n.length > 80) return false;
+  if (isNoise(n)) return false;
+  // At least one alphabetic word of 4+ chars
+  if (!n.split(/\s+/).some(w => /^[A-Za-z]{4,}/.test(w))) return false;
+  // Not too many words (15 max; most scheme names are 2–8 words)
+  if (n.split(/\s+/).length > 15) return false;
+  // Not mostly digits
+  const digits = (n.match(/\d/g) || []).length;
+  if (digits / n.length > 0.4) return false;
+  return true;
+}
+
+/* ── Clean extracted name ── */
+const TIME_UNIT_RE = /^(day|days|month|months|year|years)$/i;
+const LOCKIN_RE    = /\b\d+\s*(?:day|days|month|months|year|years)\b/gi;
+
+function cleanName(raw) {
+  return raw
+    .replace(LOCKIN_RE,                              '')  // "7 Days", "12 Months"
+    .replace(/\b(regular|direct|reg\.?|dir\.?)(\s+plan)?\b/gi, '')
+    .replace(/^\s*\d+[\.\)]\s*/,                     '')
+    .replace(/^\s*[\-\*\•\·]\s*/,                    '')
+    .replace(/[^\w\s\-&().,']/g,                    ' ')
+    .replace(/\s+/g,                                ' ')
+    .trim();
+}
+
+/* ── Normalise plan string ── */
+function normPlan(raw) {
+  const s = raw.trim().toLowerCase();
+  if (s.startsWith('dir')) return 'Direct';
+  return 'Regular';
+}
+
+/* ═══════════════════════════════════════
+   META DETECTION
+═══════════════════════════════════════ */
+function detectAMC(lines, fileName) {
+  const re = /([A-Z][A-Za-z\s&\-.]+(?:Mutual Fund|Asset Management(?:\s+Co\.?)?|AMC))/;
+  for (const l of lines.slice(0, 25)) {
+    const m = l.match(re);
+    if (m) return m[1].replace(/\s+/g, ' ').trim();
+  }
+  return fileName
+    .replace(/\.pdf$/i, '').replace(/[-_]/g, ' ')
+    .replace(/\b(brokerage|commission|structure|trail|revised|wef|w\.e\.f|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{4}|\d{2})\b/gi, '')
+    .replace(/\s+/g, ' ').trim() || 'Unknown AMC';
+}
+
+function detectDate(text) {
+  const h = text.substring(0, 800);
+  const tries = [
+    /(?:w\.?e\.?f\.?|effective\s+from)[:\s]+(\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4})/i,
+    /(?:w\.?e\.?f\.?|effective\s+from)[:\s]+([A-Z][a-z]+ \d{4})/i,
+    /(?:w\.?e\.?f\.?|effective\s+from)[:\s]+(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4})/i,
+    /\b(\d{1,2}(?:st|nd|rd|th)?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4})\b/i,
+    /\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4})\b/i,
+  ];
+  for (const re of tries) { const m = h.match(re); if (m) return m[1].trim(); }
+  return '';
+}
+
+/* ═══════════════════════════════════════
+   PDF OPENING  (handles password errors)
+═══════════════════════════════════════ */
+async function openPDF(buf, password) {
+  const opts = { data: buf };
+  if (password) opts.password = password;
+  return pdfjsLib.getDocument(opts).promise;
+}
+
+/* ═══════════════════════════════════════
+   SCANNED DETECTION
+═══════════════════════════════════════ */
+async function isScanned(pdf) {
+  let total = 0;
+  const pages = Math.min(pdf.numPages, 3);
+  for (let p = 1; p <= pages; p++) {
+    const page = await pdf.getPage(p);
+    const ct   = await page.getTextContent();
+    total += ct.items.reduce((acc, i) => acc + i.str.trim().length, 0);
+  }
+  return (total / pages) < 120; // < 120 chars avg per page → likely scanned
+}
+
+/* ═══════════════════════════════════════
+   COORDINATE ROW EXTRACTION
+═══════════════════════════════════════ */
+async function extractCoordRows(pdf, yTol = 4) {
+  const items = [];
+  for (let p = 1; p <= Math.min(pdf.numPages, 40); p++) {
+    const page = await pdf.getPage(p);
+    const vp   = page.getViewport({ scale: 1 });
+    const ct   = await page.getTextContent();
+    for (const it of ct.items) {
+      const s = it.str.trim();
+      if (!s) continue;
+      items.push({ s, x: it.transform[4], y: Math.round(vp.height - it.transform[5]), pg: p });
+    }
+  }
+  if (!items.length) return [];
+
+  const sorted = items.sort((a, b) => a.pg !== b.pg ? a.pg - b.pg : a.y - b.y);
+  const rows   = [];
+  let cur = [sorted[0]], cy = sorted[0].y, cp = sorted[0].pg;
+  for (let i = 1; i < sorted.length; i++) {
+    const it = sorted[i];
+    if (it.pg === cp && Math.abs(it.y - cy) <= yTol) {
+      cur.push(it);
+    } else {
+      rows.push(cur.sort((a, b) => a.x - b.x));
+      cur = [it]; cy = it.y; cp = it.pg;
+    }
+  }
+  if (cur.length) rows.push(cur.sort((a, b) => a.x - b.x));
+  return rows;
+}
+
+/* ═══════════════════════════════════════
+   BPS HELPERS
+   Some AMC PDFs express brokerage as integers
+   in basis points (e.g. 71 13 84) where:
+     Trail(bps) + GST(bps) = Total(bps)
+     GST ≈ 18% of Trail  →  ratio 0.15–0.22
+   We detect this triplet pattern and convert
+   bps → % by dividing by 100.
+═══════════════════════════════════════ */
+function isBPSTriplet(a, b, c) {
+  if (a < 5 || b <= 0) return false;          // trail must be at least 5 bps
+  if (Math.abs(a + b - c) > 1) return false;  // trail + gst ≈ total
+  const ratio = b / a;
+  return ratio >= 0.15 && ratio <= 0.22;       // gst ≈ 18%
+}
+
+// Find the X position of the first bps triplet in a coord row
+function findFirstBPSX(rowItems) {
+  const ints = rowItems
+    .map(it => ({ x: it.x, v: parseInt(it.s), s: it.s }))
+    .filter(it => /^\d+$/.test(it.s) && it.v >= 5 && it.v <= 600);
+  for (let i = 0; i <= ints.length - 3; i++) {
+    if (isBPSTriplet(ints[i].v, ints[i+1].v, ints[i+2].v))
+      return ints[i].x;
+  }
+  return Infinity;
+}
+
+// Extract trail values (in %) from the num-side of a coord row
+function extractBPSTrails(numPart) {
+  const vals = numPart
+    .map(it => parseInt(it.s))
+    .filter(v => !isNaN(v));
+  const trails = [];
+  for (let i = 0; i <= vals.length - 3; i++) {
+    if (isBPSTriplet(vals[i], vals[i+1], vals[i+2])) {
+      trails.push(parseFloat((vals[i] / 100).toFixed(4)));
+      i += 2;
+      if (trails.length >= 3) break;
+    }
+  }
+  return trails;
+}
+
+// Parse a plain-text line that uses integer bps triplets
+function parseLineBPS(line) {
+  const matches = [...line.matchAll(/\b(\d+)\b/g)];
+  const nums = matches.map(m => ({ val: parseInt(m[1]), idx: m.index }));
+  let firstIdx = -1;
+  const trails = [];
+  for (let i = 0; i <= nums.length - 3; i++) {
+    const { val: a } = nums[i], { val: b } = nums[i+1], { val: c } = nums[i+2];
+    if (isBPSTriplet(a, b, c)) {
+      if (firstIdx === -1) firstIdx = nums[i].idx;
+      trails.push(a / 100);
+      i += 2;
+      if (trails.length >= 3) break;
+    }
+  }
+  if (!trails.length || firstIdx === -1) return null;
+
+  let name = cleanName(line.substring(0, firstIdx));
+  let plan = 'Regular';
+  const pm = name.match(/\b(regular|direct|reg\.?|dir\.?)(\s+plan)?\b/i);
+  if (pm) { plan = normPlan(pm[1]); name = name.replace(pm[0], '').replace(/\s+/g,' ').trim(); }
+  name = cleanName(name);
+  if (!validName(name)) return null;
+  return { schemeName: name, plan,
+           trail1: trails[0]??null, trail23: trails[1]??null, trail4: trails[2]??null };
+}
+
+/* ═══════════════════════════════════════
+   COORDINATE ROW PARSER
+═══════════════════════════════════════ */
+function parseCoordRow(rowItems) {
+  // Guard: too few or too many items → skip
+  if (rowItems.length < 2 || rowItems.length > 25) return null;
+
+  // ── Pass 1: decimal trail rates (0.00–2.50 with 1-3dp) ──
+  let firstRateX = Infinity;
+  let useBPS     = false;
+  for (const it of rowItems) {
+    if (RATE_RE.test(it.s)) {
+      const v = parseFloat(it.s);
+      if (isTrail(v)) { firstRateX = it.x; break; }
+    }
+  }
+
+  // ── Pass 2: integer bps triplets if no decimal rates found ──
+  if (firstRateX === Infinity) {
+    firstRateX = findFirstBPSX(rowItems);
+    if (firstRateX !== Infinity) useBPS = true;
+  }
+
+  if (firstRateX === Infinity || firstRateX < 40) return null;
+
+  const textPart = rowItems.filter(i => i.x < firstRateX - 3);
+  const numPart  = rowItems.filter(i => i.x >= firstRateX - 3);
+
+  // Build name + detect plan from text tokens
+  let plan = null;
+  const nameParts = [];
+  for (const it of textPart) {
+    const s = it.s.trim();
+    if (!s) continue;
+    if (PLAN_RE.test(s))               { plan = normPlan(s); continue; }
+    if (/^\d+[\.\)]?$/.test(s))        continue; // serial number
+    if (TIME_UNIT_RE.test(s))          continue; // lock-in unit ("Months", "Days")
+    if (detectCat(s))                  continue; // category label
+    nameParts.push(s);
+  }
+  for (const it of numPart) {
+    if (PLAN_RE.test(it.s.trim()) && !plan) plan = normPlan(it.s.trim());
+  }
+
+  const rawName = cleanName(nameParts.join(' '));
+  if (!validName(rawName)) return null;
+
+  // Extract trail rates
+  let trails = [];
+  if (!useBPS) {
+    for (const it of numPart) {
+      if (PLAN_RE.test(it.s.trim())) continue;
+      const s = it.s.trim().replace(/%$/, '');
+      if (RATE_RE.test(s)) {
+        const v = parseFloat(s);
+        if (isTrail(v) && trails.length < 3) trails.push(v);
+      }
+    }
+  }
+  // BPS fallback (also used when decimal parse gives 0 results)
+  if (!trails.length) trails = extractBPSTrails(numPart);
+  if (!trails.length) return null;
+
+  return {
+    schemeName: rawName,
+    plan:       plan || 'Regular',
+    trail1:     trails[0] ?? null,
+    trail23:    trails[1] ?? null,
+    trail4:     trails[2] ?? null,
+  };
+}
+
+function parseCoordRows(rows, amcName, effectiveDate, fileName) {
+  const schemes = [], seen = new Set();
+  let cat = 'Other';
+  for (const rowItems of rows) {
+    const rowText = rowItems.map(i => i.s).join(' ').trim();
+    if (!rowText || isNoise(rowText)) continue;
+    const c = detectCat(rowText); if (c) { cat = c; continue; }
+    const p = parseCoordRow(rowItems); if (!p) continue;
+    const key = `${p.schemeName.toLowerCase()}::${p.plan}::${amcName.toLowerCase()}`;
+    if (seen.has(key)) continue; seen.add(key);
+    schemes.push({ id: mkId(), schemeName: p.schemeName, amcName, category: cat,
+      plan: p.plan, trail1: p.trail1, trail23: p.trail23, trail4: p.trail4,
+      effectiveDate, sourceFile: fileName, viaOCR: false });
+  }
+  return schemes;
+}
+
+/* ═══════════════════════════════════════
+   TEXT LINE PARSER  (fallback)
+═══════════════════════════════════════ */
+function parseTextLine(line) {
+  if (isNoise(line)) return null;
+
+  // Pass 1: decimal trail rates (0.00-2.50 with 1-4dp, optional %)
+  const TRAIL_INLINE = /\b(\d+\.\d{1,4})%?\b/g;
+  const trails = [];
+  let m;
+  while ((m = TRAIL_INLINE.exec(line)) !== null) {
+    const v = parseFloat(m[1]);
+    if (isTrail(v) && trails.length < 3) trails.push(v);
+  }
+
+  // Pass 2: integer bps triplets (e.g. "71 13 84")
+  if (!trails.length) return parseLineBPS(line);
+  if (!trails.length) return null;
+
+  // Strip rates (and % variants) then clean up
+  let raw = line
+    .replace(/\b\d+\.\d{1,3}%?\b/g, ' ')
+    .replace(/^\s*\d+[\.\)]\s+/, ' ')   // serial numbers
+    .replace(/^\s*\d+\s+/, ' ')
+    .replace(/\s+/g, ' ').trim();
+
+  // Extract plan
+  let plan = null;
+  const pm = raw.match(/\b(regular|direct|reg\.?|dir\.?)(\s+plan)?\b/i);
+  if (pm) { plan = normPlan(pm[1]); raw = raw.replace(pm[0], '').replace(/\s+/g,' ').trim(); }
+
+  const name = cleanName(raw);
+  if (!validName(name)) return null;
+
+  return { schemeName: name, plan: plan || 'Regular',
+           trail1: trails[0]??null, trail23: trails[1]??null, trail4: trails[2]??null };
+}
+
+function parseTextLines(text, amcName, effectiveDate, fileName, viaOCR = false) {
+  const lines   = text.split(/\n/).map(l => l.trim()).filter(l => l.length > 2);
+  const schemes = [], seen = new Set();
+  let cat = 'Other';
+  for (const line of lines) {
+    if (isNoise(line)) continue;
+    const c = detectCat(line); if (c) { cat = c; continue; }
+    const p = parseTextLine(line);   if (!p) continue;
+    const key = `${p.schemeName.toLowerCase()}::${p.plan}::${amcName.toLowerCase()}`;
+    if (seen.has(key)) continue; seen.add(key);
+    schemes.push({ id: mkId(), schemeName: p.schemeName, amcName, category: cat,
+      plan: p.plan, trail1: p.trail1, trail23: p.trail23, trail4: p.trail4,
+      effectiveDate, sourceFile: fileName, viaOCR });
+  }
+  return schemes;
+}
+
+/* ═══════════════════════════════════════
+   OCR  (Tesseract.js — lazy loaded)
+═══════════════════════════════════════ */
+function getOCRWorker() {
+  if (!ocrWorkerP) {
+    ocrWorkerP = (async () => {
+      if (!window.Tesseract) {
+        await new Promise((res, rej) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js';
+          s.onload = res; s.onerror = () => rej(new Error('Failed to load Tesseract.js'));
+          document.head.appendChild(s);
+        });
+      }
+      const w = await Tesseract.createWorker();
+      await w.loadLanguage('eng');
+      await w.initialize('eng');
+      return w;
+    })();
+  }
+  return ocrWorkerP;
+}
+
+async function runOCR(pdf, procId) {
+  setBadge(procId, 'pb-ocr', 'Loading OCR…');
+  const worker = await getOCRWorker();
+  const pages  = Math.min(pdf.numPages, 20);
+  const texts  = [];
+  for (let p = 1; p <= pages; p++) {
+    setBadge(procId, 'pb-ocr', `OCR ${p}/${pages}…`);
+    const page   = await pdf.getPage(p);
+    const vp     = page.getViewport({ scale: 3 });
+    const canvas = document.createElement('canvas');
+    canvas.width  = vp.width;
+    canvas.height = vp.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+    const { data: { text } } = await worker.recognize(canvas);
+    texts.push(text);
+  }
+  return texts.join('\n');
+}
+
+/* ═══════════════════════════════════════
+   PROC ITEM HELPERS
+═══════════════════════════════════════ */
+const FILE_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="1.8">
+  <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+  <polyline points="14 2 14 8 20 8"/></svg>`;
+
+function addProc(name, id) {
+  const el = document.createElement('div');
+  el.className = 'proc-item'; el.id = `p-${id}`;
+  el.innerHTML = `<div class="spin" id="spin-${id}"></div>${FILE_ICON}
+    <span class="proc-name" title="${escHtml(name)}">${escHtml(name)}</span>
+    <span class="proc-badge pb-proc" id="badge-${id}">Processing</span>`;
+  document.getElementById('pl').appendChild(el);
+}
+
+function setBadge(id, cls, text) {
+  const b = document.getElementById(`badge-${id}`);
+  if (b) { b.className = `proc-badge ${cls}`; b.textContent = text; }
+}
+
+function hideSpin(id) {
+  const s = document.getElementById(`spin-${id}`);
+  if (s) s.style.display = 'none';
+}
+
+function finProc(id, status, count, msg) {
+  hideSpin(id);
+  const map = { done:'pb-done', warn:'pb-warn', err:'pb-err' };
+  const txt = status === 'done' ? `${count} scheme${count !== 1 ? 's' : ''}`
+    : (msg || 'Error').substring(0, 55);
+  setBadge(id, map[status] || 'pb-err', txt);
+}
+
+function showPwdPrompt(id, fileName) {
+  const el = document.getElementById(`p-${id}`);
+  if (!el) return;
+  hideSpin(id);
+  const badge = document.getElementById(`badge-${id}`);
+  if (badge) badge.remove();
+  const wrap = document.createElement('div');
+  wrap.className = 'pwd-wrap'; wrap.id = `pwd-wrap-${id}`;
+  wrap.innerHTML = `<input class="pwd-input" id="pwd-${id}" type="password"
+    placeholder="Enter PDF password…"
+    onkeydown="if(event.key==='Enter')retryPassword('${id}')">
+    <button class="btn btn-p" onclick="retryPassword('${id}')"
+      style="padding:5px 12px;font-size:12px">Unlock</button>`;
+  el.appendChild(wrap);
+  // Auto-focus
+  setTimeout(() => { const inp = document.getElementById(`pwd-${id}`); if (inp) inp.focus(); }, 50);
+}
+
+function restoreSpin(id) {
+  const s = document.getElementById(`spin-${id}`);
+  if (s) { s.style.display = ''; }
+  else {
+    const el = document.getElementById(`p-${id}`);
+    if (!el) return;
+    const sp = document.createElement('div');
+    sp.className = 'spin'; sp.id = `spin-${id}`;
+    el.prepend(sp);
+  }
+}
+
+/* ═══════════════════════════════════════
+   CORE EXTRACTION  (coord → text → ocr)
+═══════════════════════════════════════ */
+async function extractSchemes(pdf, procId, fileName) {
+  // Step 1: get meta
+  const rows4      = await extractCoordRows(pdf, 4);
+  const firstLines = rows4.slice(0, 25).map(r => r.map(i => i.s).join(' '));
+  const amcName    = detectAMC(firstLines, fileName);
+  const effDate    = detectDate(firstLines.join('\n'));
+
+  // Step 2: coord parser (tight tolerance)
+  let schemes = parseCoordRows(rows4, amcName, effDate, fileName);
+
+  // Step 3: coord parser (wider tolerance)
+  if (!schemes.length) {
+    const rows8 = await extractCoordRows(pdf, 8);
+    schemes = parseCoordRows(rows8, amcName, effDate, fileName);
+  }
+
+  // Step 4: scanned check → OCR
+  if (!schemes.length) {
+    const scanned = await isScanned(pdf);
+    if (scanned) {
+      const ocrText = await runOCR(pdf, procId);
+      schemes = parseTextLines(ocrText, amcName, effDate, fileName, true);
+    } else {
+      // Step 5: plain text line fallback (for odd text-PDF layouts)
+      let fullText = '';
+      for (let p = 1; p <= Math.min(pdf.numPages, 40); p++) {
+        const page = await pdf.getPage(p);
+        const ct   = await page.getTextContent();
+        // Reconstruct with newlines between spatially-separated chunks
+        const byY  = {};
+        for (const it of ct.items) {
+          if (!it.str.trim()) continue;
+          const y = Math.round(it.transform[5]);
+          byY[y] = byY[y] ? byY[y] + ' ' + it.str : it.str;
+        }
+        fullText += Object.entries(byY)
+          .sort((a, b) => Number(b[0]) - Number(a[0])) // PDF Y is bottom-up
+          .map(([, v]) => v).join('\n') + '\n';
+      }
+      schemes = parseTextLines(fullText, amcName, effDate, fileName, false);
+    }
+  }
+
+  return schemes;
+}
+
+/* ═══════════════════════════════════════
+   MAIN FILE PROCESSOR
+═══════════════════════════════════════ */
+async function handleFiles(files) {
+  for (const f of files) await processFile(f);
+}
+
+async function processFile(file) {
+  const id  = mkId();
+  addProc(file.name, id);
+
+  // Read buffer
+  let buf;
+  try { buf = await file.arrayBuffer(); }
+  catch(e) { finProc(id, 'err', 0, 'Cannot read file'); return; }
+
+  // Open PDF — handle password
+  // IMPORTANT: pdf.js transfers (detaches) the ArrayBuffer to its worker thread.
+  // We must slice a copy BEFORE the first openPDF call so the retry has a live buffer.
+  const bufCopy = buf.slice(0);
+  pending.set(id, { buf: bufCopy, fileName: file.name }); // store before any transfer
+
+  let pdf;
+  try {
+    pdf = await openPDF(buf); // buf gets detached here — that's fine, bufCopy is safe
+    pending.delete(id);       // opened fine, no password needed — clean up
+  } catch(e) {
+    if (e.name === 'PasswordException') {
+      showPwdPrompt(id, file.name); // bufCopy is already in pending, ready for retry
+      return;
+    }
+    pending.delete(id);
+    finProc(id, 'err', 0, e.message || 'Failed to open PDF');
+    showToast('Cannot open ' + file.name, 'err');
+    return;
+  }
+
+  await _processOpenPDF(pdf, id, file.name);
+}
+
+async function _processOpenPDF(pdf, id, fileName) {
+  try {
+    setBadge(id, 'pb-proc', 'Processing…');
+    const schemes = await extractSchemes(pdf, id, fileName);
+
+    if (!schemes.length) {
+      finProc(id, 'warn', 0, 'No schemes found — check PDF format');
+      showToast('No schemes found in ' + fileName, 'warn');
+      return;
+    }
+
+    const amcName  = schemes[0].amcName;
+    const storeKey = normalizeKey(amcName);
+    const existing = storedSources.find(s => s.storeKey === storeKey);
+
+    if (existing) {
+      // AMC already stored — ask user what to do
+      showReplacePrompt(id, storeKey, amcName, fileName, existing.count, schemes);
+      return;
+    }
+
+    await _finalize(id, storeKey, amcName, fileName, schemes);
+
+  } catch(e) {
+    console.error(e);
+    finProc(id, 'err', 0, e.message);
+    showToast('Error: ' + e.message, 'err');
+  }
+}
+
+async function retryPassword(id) {
+  const inp = document.getElementById(`pwd-${id}`);
+  if (!inp) return;
+  const pwd = inp.value.trim();
+  if (!pwd) { inp.classList.add('invalid'); return; }
+
+  const pend = pending.get(id);
+  if (!pend) return;
+
+  // Remove password UI, restore spinner
+  const wrap = document.getElementById(`pwd-wrap-${id}`);
+  if (wrap) wrap.remove();
+  restoreSpin(id);
+
+  // Add badge back
+  const el = document.getElementById(`p-${id}`);
+  if (el && !document.getElementById(`badge-${id}`)) {
+    const b = document.createElement('span');
+    b.id = `badge-${id}`; b.className = 'proc-badge pb-proc'; b.textContent = 'Unlocking…';
+    el.appendChild(b);
+  } else { setBadge(id, 'pb-proc', 'Unlocking…'); }
+
+  let pdf;
+  try {
+    pdf = await openPDF(pend.buf, pwd);
+  } catch(e) {
+    if (e.name === 'PasswordException') {
+      hideSpin(id);
+      setBadge(id, 'pb-err', 'Wrong password');
+      // Re-show prompt after a beat
+      setTimeout(() => {
+        const el2 = document.getElementById(`p-${id}`);
+        if (!el2) return;
+        const b = document.getElementById(`badge-${id}`);
+        if (b) b.remove();
+        restoreSpin(id);
+        showPwdPrompt(id, pend.fileName);
+      }, 800);
+      return;
+    }
+    pending.delete(id);
+    finProc(id, 'err', 0, e.message);
+    return;
+  }
+
+  pending.delete(id);
+  await _processOpenPDF(pdf, id, pend.fileName);
+}
+
+/* ═══════════════════════════════════════
+   DRAG & DROP
+═══════════════════════════════════════ */
+const uz = document.getElementById('uz');
+uz.addEventListener('dragover',  e => { e.preventDefault(); uz.classList.add('over'); });
+uz.addEventListener('dragleave', () => uz.classList.remove('over'));
+uz.addEventListener('drop', e => {
+  e.preventDefault(); uz.classList.remove('over');
+  handleFiles(Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith('.pdf')));
+});
+document.getElementById('fi').addEventListener('change', e => {
+  handleFiles(Array.from(e.target.files)); e.target.value = '';
+});
+
+/* ═══════════════════════════════════════
+   TABLE
+═══════════════════════════════════════ */
+function filterTable() {
+  const q   = document.getElementById('sb').value.toLowerCase();
+  const amc = document.getElementById('af').value;
+  const cat = document.getElementById('cf').value;
+  const pln = document.getElementById('pf').value;
+  const data = allData.filter(r => {
+    if (q   && !r.schemeName?.toLowerCase().includes(q)) return false;
+    if (amc && r.amcName  !== amc) return false;
+    if (cat && r.category !== cat) return false;
+    if (pln && r.plan     !== pln) return false;
+    return true;
+  });
+  renderTable(data);
+  document.getElementById('tc').textContent =
+    allData.length ? `${data.length} of ${allData.length}` : 'No data loaded';
+}
+
+function renderTable(data) {
+  const tb = document.getElementById('tb');
+  if (!data.length) {
+    const has = allData.length > 0;
+    tb.innerHTML = `<tr><td colspan="9"><div class="empty">
+      <div class="emp-ico">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          ${has ? '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>'
+                : '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/>'}
+        </svg>
+      </div>
+      <div class="emp-title">${has ? 'No matches' : 'No data yet'}</div>
+      <div class="emp-sub">${has ? 'Adjust filters' : 'Upload AMC PDFs above'}</div>
+    </div></td></tr>`;
+    return;
+  }
+  const fmtRate = (v, cls) =>
+    v != null ? `<span class="rc ${cls}">${v.toFixed(2)}%</span>` : '<span class="rc-nil">—</span>';
+
+  tb.innerHTML = data.map((r, i) => `
+    <tr style="--ri:${Math.min(i,20)}" class="${selIds.has(r.id) ? 'sel' : ''}">
+      <td class="td-chk"><input type="checkbox" ${selIds.has(r.id)?'checked':''} onchange="toggleSel('${r.id}')"></td>
+      <td class="sc">${escHtml(r.schemeName||'—')}${r.viaOCR ? ' <span class="tag t-ocr" title="Extracted via OCR">OCR</span>' : ''}</td>
+      <td><span class="tag t-amc">${escHtml(r.amcName||'—')}</span></td>
+      <td><span class="tag t-cat">${escHtml(r.category||'Other')}</span></td>
+      <td><span class="tag ${r.plan==='Direct'?'t-dir':'t-reg'}">${r.plan||'Regular'}</span></td>
+      <td class="grp trail-col">${fmtRate(r.trail1,  'rc')}</td>
+      <td class="trail-col">${fmtRate(r.trail23, 'rc2')}</td>
+      <td class="trail-col">${fmtRate(r.trail4,  'rc2')}</td>
+      <td style="font-size:11px;color:var(--muted)">${r.effectiveDate||'—'}</td>
+    </tr>`).join('');
+}
+
+function sortBy(col) {
+  sortCfg.col === col ? (sortCfg.dir *= -1) : (sortCfg.col = col, sortCfg.dir = 1);
+  document.querySelectorAll('.dt th').forEach(t => t.classList.remove('sorted'));
+  const cols = ['','schemeName','amcName','category','plan','trail1','trail23','trail4','effectiveDate'];
+  const idx  = cols.indexOf(col);
+  if (idx > 0) document.querySelectorAll('.dt th')[idx].classList.add('sorted');
+  allData.sort((a, b) => {
+    const va = a[col] ?? '', vb = b[col] ?? '';
+    return (typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb))) * sortCfg.dir;
+  });
+  filterTable();
+}
+
+/* ═══════════════════════════════════════
+   STATS
+═══════════════════════════════════════ */
+function updateStats() {
+  document.getElementById('ss').textContent = allData.length;
+  const amcs  = new Set(allData.map(d => d.amcName).filter(Boolean));
+  const files = new Set(allData.map(d => d.sourceFile));
+  document.getElementById('sa').textContent = amcs.size;
+  document.getElementById('sf').textContent = files.size;
+  const t1s = allData.map(d => d.trail1).filter(v => v != null && v > 0);
+  document.getElementById('st').textContent =
+    t1s.length ? (t1s.reduce((a, b) => a + b, 0) / t1s.length).toFixed(2) + '%' : '—';
+
+  const af = document.getElementById('af'), curA = af.value;
+  af.innerHTML = '<option value="">All AMCs</option>' +
+    [...amcs].sort().map(a => `<option value="${escHtml(a)}"${a===curA?' selected':''}>${escHtml(a)}</option>`).join('');
+  const cats = new Set(allData.map(d => d.category).filter(Boolean));
+  const cf   = document.getElementById('cf'), curC = cf.value;
+  cf.innerHTML = '<option value="">All Categories</option>' +
+    [...cats].sort().map(c => `<option value="${escHtml(c)}"${c===curC?' selected':''}>${escHtml(c)}</option>`).join('');
+}
+
+/* ═══════════════════════════════════════
+   SELECT & COMPARE
+═══════════════════════════════════════ */
+function toggleSel(id) {
+  selIds.has(id) ? selIds.delete(id) : selIds.add(id);
+  const n = selIds.size;
+  document.getElementById('dn').textContent = n;
+  document.getElementById('dock').classList.toggle('on', n >= 2);
+  document.getElementById('cmpBtn').disabled = n < 2;
+  filterTable();
+}
+function clearSelection() {
+  selIds.clear();
+  document.getElementById('dock').classList.remove('on');
+  document.getElementById('cmpBtn').disabled = true;
+  filterTable();
+}
+function openCompare() {
+  const items = allData.filter(d => selIds.has(d.id));
+  if (items.length < 2) return;
+  const maxT = Math.max(...items.map(i => i.trail1 ?? 0));
+  const fmtB = (v, col) => v != null
+    ? `<div class="cmp-big" style="color:${col}">${v.toFixed(2)}%</div>`
+    : `<div class="cmp-big" style="color:var(--muted)">—</div>`;
+  document.getElementById('cl').innerHTML = [...items]
+    .sort((a, b) => (b.trail1??0) - (a.trail1??0))
+    .map(item => `
+    <div class="cmp-row ${(item.trail1??0)===maxT ? 'best' : ''}">
+      <div>
+        <div class="cmp-sn">${escHtml(item.schemeName)}</div>
+        <div class="cmp-src">${escHtml(item.amcName)}
+          <span class="tag ${item.plan==='Direct'?'t-dir':'t-reg'}" style="margin-left:4px">${item.plan}</span>
+        </div>
+        <span class="tag t-cat" style="margin-top:4px;display:inline-block">${escHtml(item.category)}</span>
+        ${(item.trail1??0)===maxT ? '<br><span class="best-badge">HIGHEST TRAIL</span>' : ''}
+      </div>
+      ${fmtB(item.trail1,  'var(--acc)')}
+      ${fmtB(item.trail23, 'rgba(13,199,158,.6)')}
+      ${fmtB(item.trail4,  'rgba(13,199,158,.5)')}
+    </div>`).join('');
+  document.getElementById('ov').classList.add('on');
+}
+function closeCompare() { document.getElementById('ov').classList.remove('on'); }
+
+/* ═══════════════════════════════════════
+   EXPORT
+═══════════════════════════════════════ */
+function exportExcel() {
+  if (!allData.length) return;
+  const q=document.getElementById('sb').value.toLowerCase(),
+        amc=document.getElementById('af').value,
+        cat=document.getElementById('cf').value,
+        pln=document.getElementById('pf').value;
+  const rows = allData
+    .filter(r => {
+      if (q   && !r.schemeName?.toLowerCase().includes(q)) return false;
+      if (amc && r.amcName  !== amc) return false;
+      if (cat && r.category !== cat) return false;
+      if (pln && r.plan     !== pln) return false;
+      return true;
+    })
+    .map(r => ({
+      'Scheme Name':    r.schemeName,
+      'AMC':            r.amcName,
+      'Category':       r.category,
+      'Plan':           r.plan,
+      'Trail Y1 (%)':   r.trail1  ?? '',
+      'Trail Y2-3 (%)': r.trail23 ?? '',
+      'Trail Y4+ (%)':  r.trail4  ?? '',
+      'Effective Date': r.effectiveDate || '',
+      'Source File':    r.sourceFile,
+      'Via OCR':        r.viaOCR ? 'Yes' : 'No',
+    }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Brokerage');
+  XLSX.writeFile(wb, `AMC_Brokerage_${new Date().toISOString().split('T')[0]}.xlsx`);
+  showToast(`${rows.length} rows exported`);
+}
+
+/* ═══════════════════════════════════════
+   CLEAR & TOAST
+═══════════════════════════════════════ */
+async function clearAll() {
+  if (!allData.length && !storedSources.length && !pending.size) return;
+  if (!confirm('Clear ALL data? This removes stored data for your entire team and cannot be undone.')) return;
+
+  // Wipe storage
+  if (window.storage) {
+    for (const s of storedSources) {
+      try { await window.storage.delete(STORE_PREFIX + s.storeKey, SHARED); } catch(e) {}
+    }
+  }
+
+  allData = []; selIds.clear(); pending.clear(); storedSources = [];
+  document.getElementById('pl').innerHTML = '';
+  document.getElementById('dock').classList.remove('on');
+  document.getElementById('cmpBtn').disabled =
+  document.getElementById('expBtn').disabled = true;
+  updateStats(); filterTable(); renderSourcesPanel();
+}
+
+function showToast(msg, type = '') {
+  const t = document.createElement('div');
+  t.className = 'toast' + (type ? ' ' + type : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+/* ═══════════════════════════════════════
+   STORAGE ENGINE
+═══════════════════════════════════════ */
+const STORE_PREFIX = 'src:';
+const SHARED       = true;
+let storedSources  = []; // [{ storeKey, amcName, fileName, uploadedAt, effectiveDate, count }]
+const pendingConfirm = new Map(); // procId → { storeKey, amcName, fileName, schemes }
+
+function normalizeKey(name) {
+  return name.toLowerCase()
+    .replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '').replace(/_+/g, '_')
+    .substring(0, 80);
+}
+
+async function loadStoredSources() {
+  const list = document.getElementById('sp-list');
+  if (!window.storage) {
+    if (list) list.innerHTML = '<div class="sp-empty">Persistent storage not available in this context</div>';
+    return;
+  }
+  try {
+    const res  = await window.storage.list(STORE_PREFIX, SHARED);
+    const keys = res?.keys || [];
+    storedSources = []; allData = [];
+    for (const k of keys) {
+      try {
+        const r = await window.storage.get(k, SHARED);
+        if (!r) continue;
+        const entry = JSON.parse(r.value);
+        storedSources.push({
+          storeKey: k.replace(STORE_PREFIX, ''),
+          amcName: entry.amcName, fileName: entry.fileName,
+          uploadedAt: entry.uploadedAt, effectiveDate: entry.effectiveDate,
+          count: entry.schemes.length,
+        });
+        allData.push(...entry.schemes);
+      } catch(e) { console.warn('Could not load key', k, e); }
+    }
+    updateStats(); filterTable(); renderSourcesPanel();
+    if (allData.length) {
+      document.getElementById('expBtn').disabled = false;
+      showToast(`${allData.length} schemes loaded from ${storedSources.length} stored source${storedSources.length !== 1 ? 's' : ''}`);
+    }
+  } catch(e) {
+    console.error('Storage load failed:', e);
+    renderSourcesPanel();
+  }
+}
+
+async function saveSource(storeKey, amcName, fileName, schemes, effectiveDate) {
+  if (!window.storage) return;
+  const entry = { amcName, fileName, uploadedAt: new Date().toISOString(), effectiveDate, schemes };
+  try {
+    await window.storage.set(STORE_PREFIX + storeKey, JSON.stringify(entry), SHARED);
+    const meta = { storeKey, amcName, fileName, uploadedAt: entry.uploadedAt, effectiveDate, count: schemes.length };
+    const idx  = storedSources.findIndex(s => s.storeKey === storeKey);
+    if (idx >= 0) storedSources[idx] = meta; else storedSources.push(meta);
+    renderSourcesPanel();
+  } catch(e) {
+    console.error('Storage save failed:', e);
+    showToast('Save failed — data lost on refresh', 'warn');
+  }
+}
+
+async function removeSource(storeKey) {
+  const src = storedSources.find(s => s.storeKey === storeKey);
+  if (!src) return;
+  if (!confirm(`Remove all data for "${src.amcName}"? This affects all team members.`)) return;
+  if (window.storage) {
+    try { await window.storage.delete(STORE_PREFIX + storeKey, SHARED); } catch(e) {}
+  }
+  allData = allData.filter(s => normalizeKey(s.amcName) !== storeKey);
+  storedSources = storedSources.filter(s => s.storeKey !== storeKey);
+  renderSourcesPanel(); updateStats(); filterTable();
+  document.getElementById('expBtn').disabled = allData.length === 0;
+  showToast(`Removed ${src.amcName}`, 'warn');
+}
+
+function renderSourcesPanel() {
+  const countEl = document.getElementById('sp-count');
+  const listEl  = document.getElementById('sp-list');
+  if (!listEl) return;
+  if (countEl) countEl.textContent = storedSources.length
+    ? `· ${storedSources.length} AMC${storedSources.length !== 1 ? 's' : ''} · ${allData.length} schemes`
+    : '';
+  if (!storedSources.length) {
+    listEl.innerHTML = '<div class="sp-empty">No stored sources yet — upload AMC PDFs to save for your team</div>';
+    return;
+  }
+  listEl.innerHTML = [...storedSources]
+    .sort((a, b) => a.amcName.localeCompare(b.amcName))
+    .map(s => `
+    <div class="sp-row">
+      <div class="sp-info">
+        <div class="sp-name">${escHtml(s.amcName)}</div>
+        <div class="sp-meta">${s.count} schemes${s.effectiveDate ? ` · effective ${escHtml(s.effectiveDate)}` : ''} · uploaded ${new Date(s.uploadedAt).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })}</div>
+        <span class="sp-file">${escHtml(s.fileName)}</span>
+      </div>
+      <button class="btn btn-d" onclick="removeSource('${s.storeKey}')" style="padding:5px 11px;font-size:11px;flex-shrink:0">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6l-1 14H6L5 6"/>
+          <path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
+        </svg>
+        Remove
+      </button>
+    </div>`).join('');
+}
+
+/* ── Replace / Add-new confirmation ── */
+function showReplacePrompt(id, storeKey, amcName, fileName, oldCount, schemes) {
+  pendingConfirm.set(id, { storeKey, amcName, fileName, schemes });
+  hideSpin(id);
+  const badge = document.getElementById(`badge-${id}`);
+  if (badge) badge.remove();
+  const el   = document.getElementById(`p-${id}`);
+  if (!el) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'conf-wrap'; wrap.id = `conf-${id}`;
+  wrap.innerHTML = `
+    <span class="conf-msg">${escHtml(amcName)} already stored (${oldCount} schemes)</span>
+    <button class="btn btn-p" onclick="doReplace('${id}')" style="padding:4px 11px;font-size:11px">Replace</button>
+    <button class="btn btn-g" onclick="doAddNew('${id}')" style="padding:4px 11px;font-size:11px">Add Alongside</button>`;
+  el.appendChild(wrap);
+}
+
+async function doReplace(id) {
+  const conf = pendingConfirm.get(id); if (!conf) return;
+  pendingConfirm.delete(id);
+  document.getElementById(`conf-${id}`)?.remove();
+  restoreSpin(id); setBadge(id, 'pb-proc', 'Saving…');
+  // Remove old schemes from live data
+  allData = allData.filter(s => normalizeKey(s.amcName) !== conf.storeKey);
+  // Delete old storage entry
+  if (window.storage) { try { await window.storage.delete(STORE_PREFIX + conf.storeKey, SHARED); } catch(e) {} }
+  storedSources = storedSources.filter(s => s.storeKey !== conf.storeKey);
+  await _finalize(id, conf.storeKey, conf.amcName, conf.fileName, conf.schemes);
+}
+
+async function doAddNew(id) {
+  const conf = pendingConfirm.get(id); if (!conf) return;
+  pendingConfirm.delete(id);
+  document.getElementById(`conf-${id}`)?.remove();
+  restoreSpin(id); setBadge(id, 'pb-proc', 'Saving…');
+  // Timestamped key so it doesn't overwrite the existing entry
+  const tsKey = conf.storeKey + '_' + Date.now().toString(36);
+  await _finalize(id, tsKey, conf.amcName, conf.fileName, conf.schemes);
+}
+
+async function _finalize(id, storeKey, amcName, fileName, schemes) {
+  allData.push(...schemes);
+  const effDate = schemes[0]?.effectiveDate || '';
+  await saveSource(storeKey, amcName, fileName, schemes, effDate);
+  finProc(id, 'done', schemes.length);
+  showToast(`${schemes.length} schemes saved from ${fileName}`);
+  updateStats(); filterTable();
+  document.getElementById('expBtn').disabled = allData.length === 0;
+}
+
+/* ═══════════════════════════════════════
+   CLEANUP
+═══════════════════════════════════════ */
+window.addEventListener('pagehide', () => {
+  if (ocrWorkerP) ocrWorkerP.then(w => w.terminate()).catch(() => {});
+});
+
+// Init — load stored data first, then render empty state
+loadStoredSources();
+</script>
+</body>
+</html>
